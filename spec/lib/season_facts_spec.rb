@@ -70,7 +70,7 @@ RSpec.describe SeasonFacts do
     let(:playoff_week) { 4 }
 
     it 'describes how the field was decided' do
-      expect(facts[:playoff_picture].first).to start_with('Made the playoffs, in seed order:')
+      expect(facts[:playoff_picture].first).to start_with('Made the playoffs, in seed order')
     end
   end
 

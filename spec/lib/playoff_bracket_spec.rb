@@ -60,6 +60,13 @@ RSpec.describe PlayoffBracket do
     expect(bracket(15).week_summary(16)[:byes]).to eq([])
   end
 
+  it 'says who a team with a bye will play' do
+    byes = bracket(14).week_summary(15)[:byes]
+
+    expect(byes.map { |team| team[:next_opponent] })
+      .to eq(['winner of owner4 vs. owner5', 'winner of owner3 vs. owner6'])
+  end
+
   it 'resolves round two from scores before Sleeper records the results' do
     expect(lines(bracket(15).week_summary(16))).to eq(
       ['Semifinal: owner1 vs. owner4', 'Semifinal: owner2 vs. owner3',

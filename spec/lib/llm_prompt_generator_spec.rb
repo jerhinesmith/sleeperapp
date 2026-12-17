@@ -150,7 +150,8 @@ RSpec.describe LLMPromptGenerator do
     def playoff_data(next_week:, last: ['testowner_delta'])
       game = { 'stage' => 'Quarterfinal', 'stakes' => 'loser is out of title contention',
                'teams' => [{ 'owner' => 'testowner_alpha' }, { 'owner' => 'testowner_beta' }] }
-      week = { 'games' => [game], 'byes' => [{ 'owner' => 'testowner_gamma' }] }
+      bye = { 'owner' => 'testowner_gamma', 'next_opponent' => 'someone' }
+      week = { 'games' => [game], 'byes' => [bye] }
       base_data.merge('playoffs' => { 'this_week' => week, 'next_week' => (week if next_week),
                                       'can_still_finish_last' => last })
     end
@@ -160,7 +161,7 @@ RSpec.describe LLMPromptGenerator do
       prompt = generator.generate_prompt(data)
 
       expect(prompt).to include('- Quarterfinal: testowner_alpha vs. testowner_beta')
-      expect(prompt).to include('- testowner_gamma has a bye')
+      expect(prompt).to include('- testowner_gamma has a bye, then plays someone')
       expect(prompt).to include("**Can Still Finish Last:**\n- testowner_delta")
     end
 
@@ -177,6 +178,31 @@ RSpec.describe LLMPromptGenerator do
 
     it 'is left out during the regular season' do
       expect(generator.generate_prompt(base_data)).not_to include('## 🏆 Playoffs')
+    end
+  end
+
+  describe '#generate_prompt schedule section' do
+    it 'names the first game day' do
+      schedule = { 'first_game_day' => 'Thursday, December 17', 'days' => ['Thursday: SF at LAC'] }
+      prompt = generator.generate_prompt(base_data.merge('next_week_schedule' => schedule))
+
+      expect(prompt).to include('**The first game is on Thursday, December 17.**')
+    end
+
+    it 'is left out when the schedule is unavailable' do
+      expect(generator.generate_prompt(base_data)).not_to include('NFL Schedule')
+    end
+  end
+
+  describe '#generate_prompt family angles section' do
+    it 'lists how opponents are related' do
+      allow(ConfigLoader).to receive(:load_relationships).and_return(
+        [{ 'type' => 'siblings', 'members' => %w[testowner_alpha testowner_beta] }]
+      )
+      teams = [{ 'owner' => 'testowner_beta' }, { 'owner' => 'testowner_alpha' }]
+      prompt = generator.generate_prompt(base_data.merge('matchups' => [{ 'teams' => teams }]))
+
+      expect(prompt).to include('testowner_alpha and testowner_beta are siblings')
     end
   end
 

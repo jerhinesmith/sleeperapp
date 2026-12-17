@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative 'config_loader'
+require_relative 'family_angles'
 require_relative 'quote_history'
 
 # Builds the structured LLM prompt from a week's JSON summary data
@@ -25,8 +26,10 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
     prompt_sections = [
       build_header,
       build_context_section,
+      build_family_angles_section,
       build_season_facts_section,
       build_playoffs_section,
+      build_schedule_section,
       build_matchup_instructions,
       build_transaction_instructions,
       build_special_sections_instructions,
@@ -123,6 +126,50 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
     "\n\n**This Week's Notes:**\n#{@notes.map { |n| "- #{n}" }.join("\n")}"
   end
 
+  def build_family_angles_section
+    this_week = family_lines(@json_data['matchups'])
+    next_week = family_lines(@json_data.dig('next_week_matchups', 'matchups'))
+    return nil if this_week.empty? && next_week.empty?
+
+    <<~FAMILY
+      ## 👨‍👩‍👧‍👦 Family Angles
+
+      #{[fact_list("This Week's Opponents", this_week), fact_list("Next Week's Opponents", next_week)].compact.join("\n\n")}
+
+      - The family is why people read this. When a game has a family angle, open with it, in plain words a relative would use ("her stepdad", "her mother-in-law"), before any football.
+      - For links through a spouse or partner, use in-law words (mother-in-law, sister-in-law, brother-in-law), not "her partner's mom". Only call a couple married, husband or wife if the relationship list says they are.
+      - Look across games too: a parent who missed the playoffs while their kid got in, or someone who beat their partner and now faces the in-laws.
+      - A "cousins" game can just be a game. Save the energy for the closest ties.
+    FAMILY
+  end
+
+  def family_lines(matchups)
+    angles = FamilyAngles.new
+    (matchups || []).filter_map do |matchup|
+      owners = (matchup['teams'] || []).map { |team| team['owner'] }.compact
+      next unless owners.size == 2
+
+      links = angles.between(*owners)
+      "#{owners.join(' vs. ')}: #{links.join('; ')}" if links.any?
+    end
+  end
+
+  def build_schedule_section
+    schedule = @json_data['next_week_schedule']
+    return nil unless schedule
+
+    <<~SCHEDULE
+      ## 📅 Next Week's NFL Schedule
+
+      **The first game is on #{schedule['first_game_day']}.**
+
+      #{schedule['days'].map { |day| "- #{day}" }.join("\n")}
+
+      - If any games fall outside the usual Thursday, Sunday and Monday, remind everyone to set lineups before the first game, and name that day. Players lock when their own game starts.
+      - If one of This Week's Notes disagrees with this schedule, follow the schedule.
+    SCHEDULE
+  end
+
   def build_season_facts_section
     facts = @json_data['season_facts']
     return nil unless facts
@@ -197,7 +244,10 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       teams = game['teams'].map { |team| team['owner'] || team['description'] }
       "#{game['stage']}: #{teams.join(' vs. ')} (#{game['stakes']})"
     end
-    games + week['byes'].map { |team| "#{team['owner']} has a bye" }
+    byes = week['byes'].map do |team|
+      "#{team['owner']} has a bye, then plays #{team['next_opponent']}"
+    end
+    games + byes
   end
 
   def build_matchup_instructions
@@ -207,7 +257,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       For each matchup, provide:
 
       1. **Matchup Result Summary** - Winner, final score, margin of victory
-      2. **Key Performances** - Highlight standout players (both good and bad)
+      2. **Key Performances** - Name at most two players per team, the ones who decided the game. Many readers don't follow the NFL, so a list of names and scores loses them. A lineup choice that decided the game can add one or two more
       3. **Transaction Impact Analysis** - Did any waiver wire pickups or recent adds help this week?
       4. **Bench Analysis** - Call out a lineup decision only when it mattered or is genuinely funny, using the Lineup Decisions facts
       5. **Playful Commentary** - Add some family-friendly banter about the teams/owners
@@ -346,6 +396,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       - Include fantasy football terminology but explain it if needed
       - Make everyone feel included in the fun
       - Balance congratulations with gentle ribbing
+      - Make at most two jokes about any one person in the whole email, counting every section, so nobody feels picked on. Spread the teasing around
 
       **Structure:**
       1. Week Overview (2-3 sentences) - lead with the week's biggest consequence. If the facts show what decided the playoff field, that's the story.

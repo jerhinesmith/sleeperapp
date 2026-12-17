@@ -27,6 +27,11 @@ class SleeperAPI
     get('state/nfl')
   end
 
+  # Not part of Sleeper's documented API, so callers should cope without it
+  def self.nfl_schedule(season)
+    get("/schedule/nfl/regular/#{season}")
+  end
+
   def self.players(sport = 'nfl')
     get("players/#{sport}")
   end

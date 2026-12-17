@@ -55,6 +55,9 @@ the year". If you need a fact that isn't listed, calculate it from the JSON or l
 `transactions` covers only moves that could have affected this week's games, so a claim from the
 Tuesday after belongs in next week's recap.
 
+The prompt also has next week's NFL schedule. If a note Justin gave disagrees with it, follow the
+schedule and tell him.
+
 ## 4. Check what recent emails already said
 
 If Gmail tools are available, read the last four recaps sent to
@@ -69,7 +72,8 @@ usernames. Use they/them only if the config says so; if pronouns are missing, wr
 ## 6. Verify, then show it
 
 Check every number, record, superlative, relationship and "last week" reference in the
-draft against the JSON. Fix or cut anything you can't confirm. Then show the subject and
+draft against the JSON. Also count the jokes about each person (two at most) and the players
+named per team (two, plus any in a lineup choice that decided the game). Fix or cut anything you can't confirm. Then show the subject and
 recap in the chat, formatted so it pastes cleanly into Gmail, and list anything you
 weren't sure of underneath, separate from the recap.
 

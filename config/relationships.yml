@@ -11,7 +11,7 @@
 #
 # Supported relationship types:
 #   - siblings, parent_child, spouses, partners, cousins, friends, coworkers,
-#     aunt_nephew, grandmother_granddaughter
+#     aunt_nephew, aunt_niece, grandmother_granddaughter
 
 relationships:
   # Example relationships - update these with your actual league members
@@ -33,7 +33,7 @@ relationships:
   - type: "cousins"
     members: ["raffel75", "jerhinesmith", "drhinesmith", "BWilson8080"]
 
-  - type: "partners"
+  - type: "spouses"
     members: ["Skyallen", "drhinesmith"]
 
   - type: "aunt_nephew"
@@ -45,6 +45,12 @@ relationships:
   - type: "siblings"
     members: ["dstrock", "septuagenarians"]
 
+  - type: "aunt_nephew"
+    members: ["septuagenarians", "jerhinesmith"]
+
+  - type: "aunt_niece"
+    members: ["septuagenarians", "drhinesmith"]
+
   - type: "mother_son"
     members: ["septuagenarians", "raffel75"]
 
@@ -53,6 +59,7 @@ relationships:
 
   - type: "partners"
     members: ["jerhinesmith", "krayla21"]
+    note: "together more than 20 years but not married, and the family treats her as an in-law (Darlene calls her her daughter-in-law)"
 
   # Add more relationships as needed:
   # - type: "parent_child"

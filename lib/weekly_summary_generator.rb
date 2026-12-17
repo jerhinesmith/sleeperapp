@@ -6,6 +6,7 @@ require_relative 'player_service'
 require_relative 'league_service'
 require_relative 'matchup_analyzer'
 require_relative 'transaction_analyzer'
+require_relative 'nfl_schedule'
 require_relative 'playoff_bracket'
 require_relative 'season_facts'
 
@@ -33,6 +34,7 @@ class WeeklySummaryGenerator
       league_info: extract_league_info,
       matchups: generate_matchup_summaries(week),
       next_week_matchups: next_week_preview,
+      next_week_schedule: generate_next_week_schedule(week, next_week_preview),
       transactions: generate_transaction_summary(week),
       standings: generate_standings,
       last_place_watch: generate_last_place_watch(week),
@@ -129,6 +131,13 @@ class WeeklySummaryGenerator
       puts "Could not fetch next week matchups: #{e.message}" if $VERBOSE
       nil
     end
+  end
+
+  # Nobody has a lineup to set once the fantasy season is over
+  def generate_next_week_schedule(week, next_week_preview)
+    return nil unless next_week_preview
+
+    NFLSchedule.new(@league_service.league_info['season']).week_summary(week + 1)
   end
 
   # Sleeper leaves later playoff rounds unpaired until they start, so use the bracket

@@ -16,7 +16,7 @@ class PlayoffPicture
   end
 
   def lines
-    ["Made the playoffs, in seed order: #{list(field)}",
+    ["Made the playoffs, in seed order (ties are broken by total points): #{list(field)}",
      *one_win_short,
      *@decisive_swaps.filter_map { |id, swap| describe_swing(id, swap) }]
   end

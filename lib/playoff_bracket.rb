@@ -77,13 +77,9 @@ class PlayoffBracket
   def build_game(match, bracket)
     {
       bracket: bracket == :winners ? 'playoffs' : 'consolation',
-      **describe_stage(match, bracket),
+      **(bracket == :winners ? winners_stage(match) : losers_stage(match)),
       teams: [1, 2].map { |slot| describe_slot(match, slot, bracket) }
     }
-  end
-
-  def describe_stage(match, bracket)
-    bracket == :winners ? winners_stage(match) : losers_stage(match)
   end
 
   def winners_stage(match)
@@ -169,10 +165,17 @@ class PlayoffBracket
   def byes_for(week)
     return [] unless round_for(week) == 1
 
-    seeded = winners.select { |m| m['r'] == 2 }.flat_map do |match|
-      [1, 2].reject { |slot| match["t#{slot}_from"] }.map { |slot| match["t#{slot}"] }
+    winners.select { |match| match['r'] == 2 }.flat_map do |match|
+      [1, 2].filter_map { |slot| describe_bye(match, slot) unless match["t#{slot}_from"] }
     end
-    seeded.grep(Integer).map { |id| team_info(id) }
+  end
+
+  def describe_bye(match, slot)
+    return nil unless match["t#{slot}"].is_a?(Integer)
+
+    opponent = describe_slot(match, 3 - slot, :winners)
+    team_info(match["t#{slot}"])
+      .merge(next_opponent: opponent[:owner] || opponent[:description])
   end
 
   def safe_from_last
