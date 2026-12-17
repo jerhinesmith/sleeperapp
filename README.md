@@ -23,6 +23,8 @@ Creates structured prompts for LLMs to generate entertaining weekly summaries wi
 - **Bench regret analysis** - Should've started players, limited to changes the roster allows
 - **Season facts** - rankings, records, streaks and earlier meetings calculated from every game,
   so the recap never has to guess whether something was the "biggest of the season"
+- **Playoff picture** - after the last regular-season week, who just missed and which single lineup
+  choice would have changed the field
 - **Playoff awareness** - byes, quarterfinals through the championship, consolation games, and
   who can still finish last
 - **Quote memory** - won't repeat a Madison Beer quote until all have been used
@@ -117,10 +119,12 @@ The refactored codebase uses clean, modular classes:
 - **`PlayerService`** - Player data management and caching (24hr cache)
 - **`LeagueService`** - League operations (users, rosters, matchups)
 - **`MatchupAnalyzer`** - Analyzes games, determines winners/margins
-- **`TransactionAnalyzer`** - Processes waiver wire activity
+- **`TransactionAnalyzer`** - Lists the moves that could have affected the week's games. Claims
+  that clear after Monday night count toward the next week, and failed claims are kept separate
 - **`PlayoffBracket`** - Names each playoff and consolation game and its stakes
 - **`SeasonFacts`** - Calculates season-wide rankings, records, streaks and matchup history
 - **`LineupOptimizer`** - Finds the best lineup a manager could legally have started
+- **`PlayoffPicture`** - Works out how the playoff field was decided
 - **`QuoteHistory`** - Tracks which quotes have been used in `config/quote_history.yml`
 - **`WeeklySummaryGenerator`** - Coordinates all services
 - **`LLMPromptGenerator`** - Creates structured prompts for LLMs, including one-off `--note`

@@ -16,7 +16,7 @@ class WeeklySummaryGenerator
     @player_service = PlayerService.new(cache_dir: cache_dir)
     @league_service = LeagueService.new(league_id)
     @matchup_analyzer = MatchupAnalyzer.new(@player_service, @league_service)
-    @transaction_analyzer = TransactionAnalyzer.new(@player_service)
+    @transaction_analyzer = TransactionAnalyzer.new(@player_service, @league_service)
   end
 
   def generate_summary(week = nil)
@@ -89,13 +89,7 @@ class WeeklySummaryGenerator
   end
 
   def generate_transaction_summary(week)
-    transactions_data = @league_service.transactions(week)
-    analysis = @transaction_analyzer.analyze_transactions(transactions_data)
-
-    {
-      week: week,
-      **analysis
-    }
+    { week: week, **@transaction_analyzer.analyze_transactions(week) }
   end
 
   def generate_standings

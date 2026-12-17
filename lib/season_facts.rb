@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'lineup_optimizer'
+require_relative 'playoff_picture'
 
 # Calculates season-wide facts through a given week (rankings, records, streaks, earlier
 # meetings, legal lineup changes) so the LLM can quote them instead of guessing.
@@ -40,8 +41,9 @@ class SeasonFacts # rubocop:disable Metrics/ClassLength
       season_records: season_records,
       streaks: streaks,
       next_week_history: next_pairs.map { |pair| describe_history(pair, through: @week) },
-      lineup_decisions: lineup_decisions
-    }
+      lineup_decisions: lineups.map { |lineup| describe_lineup(lineup) },
+      playoff_picture: playoff_picture
+    }.compact
   end
 
   private
@@ -137,38 +139,67 @@ class SeasonFacts # rubocop:disable Metrics/ClassLength
     game.winner == roster_id ? :won : :lost
   end
 
-  def lineup_decisions
-    optimizer = LineupOptimizer.new(@league_service.roster_positions, @player_service)
-    teams = @league_service.matchups(@week).to_h { |team| [team['roster_id'], team] }
+  # What each of this week's teams scored, and the best they could have done
+  def lineups
+    @lineups ||= begin
+      optimizer = LineupOptimizer.new(@league_service.roster_positions, @player_service)
+      teams = @league_service.matchups(@week).to_h { |team| [team['roster_id'], team] }
 
-    this_week_games.flat_map do |game|
-      game.scores.map { |id, _points| describe_lineup(teams[id], game, optimizer) }
+      this_week_games.flat_map do |game|
+        game.scores.map { |id, _points| analyze_lineup(teams[id], game, optimizer) }
+      end
     end
   end
 
-  def describe_lineup(team, game, optimizer)
-    id = team['roster_id']
+  def analyze_lineup(team, game, optimizer)
     points = team['players_points'].transform_values(&:to_f)
-    best = optimizer.best_total(points)
     swap = optimizer.best_swap(team['starters'], points)
-    actual = team['points'].to_f
-    return "#{name(id)} started the best possible lineup." if swap.nil? && best <= actual
+    {
+      id: team['roster_id'],
+      game: game,
+      actual: team['points'].to_f,
+      best: optimizer.best_total(points),
+      swap: swap&.merge(description: describe_swap(swap, points))
+    }
+  end
 
-    line = "#{name(id)} scored #{format_points(actual)}; best legal lineup was " \
+  def describe_lineup(lineup)
+    team = name(lineup[:id])
+    swap, best, game = lineup.values_at(:swap, :best, :game)
+    return "#{team} started the best possible lineup." if swap.nil? && best <= lineup[:actual]
+
+    line = "#{team} scored #{format_points(lineup[:actual])}; best legal lineup was " \
            "#{format_points(best)}."
-    line += " #{describe_swap(swap, points)}" if swap
-    line += " #{lineup_verdict(game, swap, best)}" if game.loser == id && !game.tie?
+    line += " Best single change: #{swap[:description]}, +#{format_points(swap[:gain])}." if swap
+    line += " #{lineup_verdict(game, swap, best)}" if game.loser == lineup[:id] && !game.tie?
     line
   end
 
   def describe_swap(swap, points)
     incoming = "#{player(swap[:in])} (#{format_points(points[swap[:in]])})"
-    outgoing = if swap[:out]
-                 "#{player(swap[:out])} (#{format_points(points[swap[:out]])})"
-               else
-                 'an empty slot'
-               end
-    "Best single change: #{incoming} for #{outgoing}, +#{format_points(swap[:gain])}."
+    return "#{incoming} in an empty slot" unless swap[:out]
+
+    "#{incoming} over #{player(swap[:out])} (#{format_points(points[swap[:out]])})"
+  end
+
+  # Only for the last week of the regular season, when the playoff field is settled
+  def playoff_picture
+    return nil unless @week + 1 == @league_service.playoff_week_start && games.any?
+
+    PlayoffPicture.new(
+      games: games, playoff_teams: @league_service.playoff_team_count,
+      names: @league_service.roster_owner_map.transform_values { |owner| owner['display_name'] },
+      decisive_swaps: decisive_swaps
+    ).lines
+  end
+
+  # Losing teams that one lineup change would have turned into winners
+  def decisive_swaps
+    decisive = lineups.select do |lineup|
+      game, swap = lineup.values_at(:game, :swap)
+      game.loser == lineup[:id] && swap && swap[:gain] > game.margin
+    end
+    decisive.to_h { |lineup| [lineup[:id], lineup[:swap]] }
   end
 
   def lineup_verdict(game, swap, best)
