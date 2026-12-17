@@ -238,13 +238,20 @@ use but won't be matched by the week-theme detector above. If you add a new them
 `determine_week_themes`, make sure at least one quote is tagged with it, or that path silently
 falls back to the generic quote.
 
+### Avoiding repeats
+
+`quote_history.yml` records the quote used each week. `bin/generate_llm_prompt` adds to it
+automatically and won't repeat a quote until every one has been used that season, even if an
+already-used quote fits the week's themes better. Re-running a week keeps its quote; to get a new
+one, delete that week's line. Commit the file along with your other changes.
+
 ### How It Works
 
 The system automatically selects an appropriate quote based on the week's themes:
 
 1. Analyzes matchup results (margins, scores, etc.)
 2. Identifies themes from the week's action
-3. Selects a quote that matches those themes
+3. Selects an unused quote that matches those themes, or any unused quote if none match
 4. Includes it in the LLM prompt with context
 
 ### Adding Your Own Quotes

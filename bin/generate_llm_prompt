@@ -70,6 +70,15 @@ def parse_arguments!
   [input_file, output_file, notes]
 end
 
+# Saves this week's quote to config/quote_history.yml so later weeks don't repeat it
+def record_quote(json_input, quote)
+  data = JSON.parse(json_input)
+  season = data.dig('league_info', 'season')
+  return unless season && data['week']
+
+  QuoteHistory.new.record(season, data['week'], quote)
+end
+
 def main
   input_file, output_file, notes = parse_arguments!
 
@@ -89,6 +98,7 @@ def main
     # Generate prompt
     generator = LLMPromptGenerator.new
     prompt = generator.generate_prompt(json_input, notes: notes)
+    record_quote(json_input, generator.selected_quote)
 
     # Output result
     if output_file

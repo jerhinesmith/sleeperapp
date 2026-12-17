@@ -145,4 +145,49 @@ RSpec.describe LLMPromptGenerator do
       end
     end
   end
+
+  describe '#generate_prompt playoffs section' do
+    def playoff_data(next_week:, last: ['testowner_delta'])
+      game = { 'stage' => 'Quarterfinal', 'stakes' => 'loser is out of title contention',
+               'teams' => [{ 'owner' => 'testowner_alpha' }, { 'owner' => 'testowner_beta' }] }
+      week = { 'games' => [game], 'byes' => [{ 'owner' => 'testowner_gamma' }] }
+      base_data.merge('playoffs' => { 'this_week' => week, 'next_week' => (week if next_week),
+                                      'can_still_finish_last' => last })
+    end
+
+    it 'spells out games, byes and who can still finish last' do
+      data = playoff_data(next_week: true, last: %w[testowner_delta testowner_zeta])
+      prompt = generator.generate_prompt(data)
+
+      expect(prompt).to include('- Quarterfinal: testowner_alpha vs. testowner_beta')
+      expect(prompt).to include('- testowner_gamma has a bye')
+      expect(prompt).to include("**Can Still Finish Last:**\n- testowner_delta")
+    end
+
+    it 'says when last place has been decided' do
+      prompt = generator.generate_prompt(playoff_data(next_week: true))
+      expect(prompt).to include("**Finished Last (decided):**\n- testowner_delta")
+    end
+
+    it 'asks for a season wrap-up after the final week' do
+      prompt = generator.generate_prompt(playoff_data(next_week: false))
+
+      expect(prompt).to include('The season is over.')
+    end
+
+    it 'is left out during the regular season' do
+      expect(generator.generate_prompt(base_data)).not_to include('## 🏆 Playoffs')
+    end
+  end
+
+  describe '#generate_prompt season facts section' do
+    it 'lists the calculated facts and the rules for using them' do
+      facts = { 'through_week' => 5, 'streaks' => ['testowner_beta has won 3 straight'] }
+      prompt = generator.generate_prompt(base_data.merge('season_facts' => facts))
+
+      expect(prompt).to include("**Current Streaks:**\n- testowner_beta has won 3 straight")
+      expect(prompt).to include('**Accuracy rules:**')
+      expect(prompt).not_to include('**Lineup Decisions:**')
+    end
+  end
 end

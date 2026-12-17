@@ -28,7 +28,8 @@ class LeagueService
   end
 
   def matchups(week)
-    SleeperAPI.league_matchups(@league_id, week)
+    @matchups ||= {}
+    @matchups[week] ||= SleeperAPI.league_matchups(@league_id, week)
   end
 
   def transactions(week)
@@ -41,6 +42,10 @@ class LeagueService
 
   def losers_bracket
     @losers_bracket ||= SleeperAPI.losers_bracket(@league_id)
+  end
+
+  def roster_positions
+    league_info['roster_positions'] || []
   end
 
   def playoff_week_start
@@ -59,11 +64,6 @@ class LeagueService
     return nil unless start_week&.positive? && week >= start_week
 
     week - start_week + 1
-  end
-
-  def playoff_matchups_for_round(round, bracket_type: :winners)
-    bracket = bracket_type == :winners ? winners_bracket : losers_bracket
-    bracket.select { |m| m['r'] == round }
   end
 
   def roster_owner_map
@@ -88,6 +88,14 @@ class LeagueService
     sorted = sort_rosters_for_last_place
     last_place_rosters = sorted.take(count)
     format_last_place_teams(last_place_rosters)
+  end
+
+  # The given teams, worst record first
+  def last_place_teams_among(roster_ids)
+    candidates = sort_rosters_for_last_place.select do |roster|
+      roster_ids.include?(roster['roster_id'].to_i)
+    end
+    format_last_place_teams(candidates)
   end
 
   private

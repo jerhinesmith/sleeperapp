@@ -27,6 +27,13 @@ class PlayerService
     end
   end
 
+  # Positions the player can fill, e.g. ["RB"]. Team defenses are "DEF".
+  def player_positions(player_id)
+    player = cached_players[player_id.to_s] || {}
+    positions = player['fantasy_positions'] || []
+    positions.empty? ? [player['position']].compact : positions
+  end
+
   def player_info(player_id)
     players_data = cached_players
     players_data[player_id.to_s]

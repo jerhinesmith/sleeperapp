@@ -17,3 +17,6 @@ vendor/ruby
 
 # Logs
 *.log
+
+# Claude Code personal settings (shared skills in .claude/skills are tracked)
+.claude/settings.local.json

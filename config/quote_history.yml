@@ -1,0 +1,20 @@
+# Madison Beer quotes already used, by season and week.
+#
+# bin/generate_llm_prompt adds each week's pick here and avoids repeating one until every
+# quote has been used. Re-running a week keeps its quote; delete the line to get a new one.
+---
+2026:
+  1: You walk into a room and people fall for you
+  2: I really hope it hurts like hell
+  3: I'm a natural disaster
+  4: You're killing my vibe
+  5: How you gonna fix this?
+  6: So why aren't you dead yet?
+  7: You're killing my vibe
+  8: I really hope it hurts like hell
+  9: So why aren't you dead yet?
+  10: Nothing can break me
+  11: So why aren't you dead yet?
+  12: Nothing can break me
+  13: So why aren't you dead yet?
+  14: So why aren't you dead yet?

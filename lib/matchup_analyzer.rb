@@ -62,6 +62,7 @@ class MatchupAnalyzer
       {
         id: player_id.to_s,
         name: @player_service.player_name(player_id),
+        position: @player_service.player_positions(player_id).join('/'),
         points: points&.to_f&.round(2)
       }
     end
@@ -74,6 +75,7 @@ class MatchupAnalyzer
       {
         id: player_id,
         name: @player_service.player_name(player_id),
+        position: @player_service.player_positions(player_id).join('/'),
         points: points_map[player_id]&.to_f&.round(2)
       }
     end

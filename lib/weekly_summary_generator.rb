@@ -6,6 +6,8 @@ require_relative 'player_service'
 require_relative 'league_service'
 require_relative 'matchup_analyzer'
 require_relative 'transaction_analyzer'
+require_relative 'playoff_bracket'
+require_relative 'season_facts'
 
 # Main class that coordinates all services to generate the weekly summary
 class WeeklySummaryGenerator
@@ -21,26 +23,22 @@ class WeeklySummaryGenerator
     week ||= @league_service.current_nfl_week
     puts "Generating summary for week #{week}..." if $VERBOSE
 
-    in_playoffs = @league_service.in_playoffs?(week)
-    puts "Playoffs: #{in_playoffs}" if $VERBOSE
+    @bracket = PlayoffBracket.new(@league_service, completed_week: week)
+    next_week_preview = generate_next_week_preview(week + 1)
 
-    summary = {
+    {
       league_id: @league_id,
       week: week,
       generated_at: Time.now.iso8601,
       league_info: extract_league_info,
       matchups: generate_matchup_summaries(week),
-      next_week_matchups: generate_next_week_preview(week + 1),
+      next_week_matchups: next_week_preview,
       transactions: generate_transaction_summary(week),
       standings: generate_standings,
-      last_place_watch: @league_service.last_place_teams(2) # Bottom 2 teams
-    }
-
-    if in_playoffs
-      summary[:playoffs] = generate_playoff_summary(week)
-    end
-
-    summary
+      last_place_watch: generate_last_place_watch(week),
+      season_facts: generate_season_facts(week, next_week_preview),
+      playoffs: generate_playoff_summary(week)
+    }.compact
   rescue SleeperAPI::APIError => e
     puts "Error generating summary: #{e.message}" if $VERBOSE
     raise
@@ -84,7 +82,10 @@ class WeeklySummaryGenerator
 
   def generate_matchup_summaries(week)
     matchups_data = @league_service.matchups(week)
-    @matchup_analyzer.analyze_matchups(matchups_data)
+    @matchup_analyzer.analyze_matchups(matchups_data).map do |matchup|
+      game = @bracket.game_for(week, matchup[:teams].map { |team| team[:roster_id] })
+      game ? matchup.merge(game.slice(:stage, :stakes)) : matchup
+    end
   end
 
   def generate_transaction_summary(week)
@@ -107,6 +108,8 @@ class WeeklySummaryGenerator
   end
 
   def generate_next_week_preview(next_week)
+    return generate_playoff_preview(next_week) if @league_service.in_playoffs?(next_week)
+
     puts "Fetching next week (#{next_week}) matchups for preview..." if $VERBOSE
 
     begin
@@ -134,6 +137,14 @@ class WeeklySummaryGenerator
     end
   end
 
+  # Sleeper leaves later playoff rounds unpaired until they start, so use the bracket
+  def generate_playoff_preview(next_week)
+    round = @bracket.week_summary(next_week)
+    return nil unless round
+
+    { week: next_week, matchups: round[:games], total_matchups: round[:games].length }
+  end
+
   def format_preview_matchup(matchup_id, teams_data)
     roster_map = @league_service.roster_owner_map
 
@@ -154,57 +165,31 @@ class WeeklySummaryGenerator
     }
   end
 
+  # Present from the week before the playoffs start, because that recap previews round one
   def generate_playoff_summary(week)
-    round = @league_service.playoff_round_for_week(week)
-    puts "Playoff round: #{round}" if $VERBOSE
+    this_week = @bracket.week_summary(week)
+    next_week = @bracket.week_summary(week + 1)
+    return nil unless this_week || next_week
 
+    contenders = @league_service.last_place_teams_among(@bracket.last_place_contenders)
     {
-      round: round,
-      playoff_week_start: @league_service.playoff_week_start,
-      winners_bracket: format_bracket_matchups(:winners, round),
-      losers_bracket: format_bracket_matchups(:losers, round)
+      this_week: this_week,
+      next_week: next_week,
+      can_still_finish_last: contenders.map { |team| team[:owner] }
     }
   end
 
-  def format_bracket_matchups(bracket_type, round)
-    matchups = @league_service.playoff_matchups_for_round(round, bracket_type: bracket_type)
-    roster_map = @league_service.roster_owner_map
+  def generate_last_place_watch(week)
+    return @league_service.last_place_teams(2) unless @league_service.in_playoffs?(week + 1)
 
-    matchups.map do |m|
-      {
-        match_id: m['m'],
-        round: m['r'],
-        team1: format_playoff_team(m['t1'], m['t1_from'], roster_map),
-        team2: format_playoff_team(m['t2'], m['t2_from'], roster_map),
-        winner: m['w'] ? format_playoff_team_simple(m['w'], roster_map) : nil,
-        loser: m['l'] ? format_playoff_team_simple(m['l'], roster_map) : nil
-      }
-    end
+    @league_service.last_place_teams_among(@bracket.last_place_contenders)
   end
 
-  def format_playoff_team(team_ref, from_ref, roster_map)
-    # team_ref can be an integer (roster_id) or a hash like {w: 1} meaning winner of match 1
-    if team_ref.is_a?(Hash)
-      if team_ref['w']
-        { from_winner_of_match: team_ref['w'] }
-      elsif team_ref['l']
-        { from_loser_of_match: team_ref['l'] }
-      else
-        { unknown: team_ref }
-      end
-    else
-      format_playoff_team_simple(team_ref, roster_map)
+  def generate_season_facts(week, next_week_preview)
+    next_pairs = (next_week_preview&.fetch(:matchups) || []).filter_map do |matchup|
+      ids = matchup[:teams].map { |team| team[:roster_id] }.compact
+      ids if ids.size == 2
     end
-  end
-
-  def format_playoff_team_simple(roster_id, roster_map)
-    return nil unless roster_id
-
-    owner_info = roster_map[roster_id.to_i]
-    {
-      roster_id: roster_id.to_i,
-      owner: owner_info&.dig('display_name') || 'Unknown',
-      team_name: owner_info&.dig('team_name') || 'Unknown'
-    }
+    SeasonFacts.new(@league_service, @player_service, week).to_h(next_pairs: next_pairs)
   end
 end
