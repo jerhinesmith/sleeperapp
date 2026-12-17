@@ -52,6 +52,9 @@ Season rankings, streaks, earlier meetings, bench mistakes and playoff stakes mu
 them, because a guess here is how past recaps called the ninth-biggest win the "blowout of
 the year". If you need a fact that isn't listed, calculate it from the JSON or leave it out.
 
+`transactions` covers only moves that could have affected this week's games, so a claim from the
+Tuesday after belongs in next week's recap.
+
 ## 4. Check what recent emails already said
 
 If Gmail tools are available, read the last four recaps sent to

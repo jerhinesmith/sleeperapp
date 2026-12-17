@@ -145,6 +145,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
   def season_fact_groups(facts)
     records = facts['season_records'] || {}
     {
+      'How the Playoff Field Was Decided' => facts['playoff_picture'],
       "This Week's Games" => facts['this_week'],
       "This Week's Scores, High to Low" => facts['this_week_scores'],
       'Biggest Margins This Season' => records['biggest_margins'],
@@ -221,10 +222,12 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
 
       Create a "Waiver Wire Report" section that covers:
 
-      1. **Most Active Managers** - Who was busy on the waiver wire?
+      1. **Most Active Managers** - Who was busy on the waiver wire? Use `players_added_by_manager`.
       2. **Smart Pickups** - Which adds paid off immediately?
       3. **Questionable Drops** - Anyone drop someone who scored well?
       4. **Waiver Wire Winners/Losers** - Who made the best/worst moves?
+
+      The `transactions` data only lists moves that could have affected this week's games. A pickup helped only if it was started, and `points` is what it scored. Failed claims are not moves, though they can be funny.
 
       Make this feel like insider trading analysis but for fantasy football.
     TRANSACTIONS
@@ -345,7 +348,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       - Balance congratulations with gentle ribbing
 
       **Structure:**
-      1. Week Overview (2-3 sentences)
+      1. Week Overview (2-3 sentences) - lead with the week's biggest consequence. If the facts show what decided the playoff field, that's the story.
       2. Matchup Breakdowns (one section per matchup)
       3. Waiver Wire Report
       4. Madison Beer Quote of the Week

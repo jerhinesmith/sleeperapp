@@ -9,10 +9,14 @@ RSpec.describe SeasonFacts do
   let(:league_service) do
     service = LeagueService.new('LEAGUE123')
     owners = (1..4).to_h { |id| [id, { 'display_name' => "owner#{id}" }] }
-    allow(service).to receive_messages(roster_owner_map: owners, roster_positions: %w[QB BN])
+    allow(service).to receive_messages(
+      roster_owner_map: owners, roster_positions: %w[QB BN],
+      playoff_week_start: playoff_week, playoff_team_count: 2
+    )
     weeks.each { |week, teams| allow(service).to receive(:matchups).with(week).and_return(teams) }
     service
   end
+  let(:playoff_week) { 15 }
   let(:weeks) do
     { 1 => [team(1, 1, 150), team(1, 2, 60), team(2, 3, 100), team(2, 4, 99)],
       2 => [team(1, 1, 110), team(1, 3, 100), team(2, 2, 90), team(2, 4, 80)],
@@ -56,6 +60,18 @@ RSpec.describe SeasonFacts do
     decision = facts[:lineup_decisions].find { |line| line.start_with?('owner3') }
 
     expect(decision).to include('That one change would have won the game by 1.00.')
+  end
+
+  it 'leaves out the playoff picture until the last week of the regular season' do
+    expect(facts).not_to have_key(:playoff_picture)
+  end
+
+  context 'when the playoffs start next week' do
+    let(:playoff_week) { 4 }
+
+    it 'describes how the field was decided' do
+      expect(facts[:playoff_picture].first).to start_with('Made the playoffs, in seed order:')
+    end
   end
 
   it 'ignores games that have not been played and teams without an opponent' do

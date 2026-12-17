@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'date'
 require_relative 'sleeper_api'
 
 # Handles league-specific operations like rosters, users, and matchups
@@ -34,6 +35,18 @@ class LeagueService
 
   def transactions(week)
     SleeperAPI.league_transactions(@league_id, week)
+  end
+
+  # First day of the NFL season, or nil if this league belongs to a different season
+  def season_start_date
+    @nfl_state ||= SleeperAPI.nfl_state
+    return nil unless @nfl_state['season'].to_s == league_info['season'].to_s
+
+    Date.parse(@nfl_state['season_start_date'])
+  end
+
+  def playoff_team_count
+    league_info.dig('settings', 'playoff_teams').to_i
   end
 
   def winners_bracket
