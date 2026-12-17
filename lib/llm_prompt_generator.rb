@@ -2,10 +2,18 @@
 
 require 'json'
 require_relative 'config_loader'
+require_relative 'quote_history'
 
 # Builds the structured LLM prompt from a week's JSON summary data
 class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
-  def initialize
+  SEASON_OVER = '**The season is over.** There is no next week, so replace the preview with ' \
+                'a season wrap-up.'
+
+  # Text of the quote used in the last generated prompt
+  attr_reader :selected_quote
+
+  def initialize(quote_history: QuoteHistory.new)
+    @quote_history = quote_history
     @json_data = nil
     @notes = []
   end
@@ -17,6 +25,8 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
     prompt_sections = [
       build_header,
       build_context_section,
+      build_season_facts_section,
+      build_playoffs_section,
       build_matchup_instructions,
       build_transaction_instructions,
       build_special_sections_instructions,
@@ -24,7 +34,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       build_data_section
     ]
 
-    prompt_sections.join("\n\n")
+    prompt_sections.compact.join("\n\n")
   end
 
   private
@@ -113,6 +123,82 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
     "\n\n**This Week's Notes:**\n#{@notes.map { |n| "- #{n}" }.join("\n")}"
   end
 
+  def build_season_facts_section
+    facts = @json_data['season_facts']
+    return nil unless facts
+
+    <<~FACTS
+      ## 📐 Season Facts (calculated - treat these as the truth)
+
+      These were calculated from every game through Week #{facts['through_week']}.
+
+      #{season_fact_groups(facts).map { |title, lines| fact_list(title, lines) }.compact.join("\n\n")}
+
+      **Accuracy rules:**
+      - Only say "biggest", "closest", "highest", "season-high", "of the year" or "again" when a fact above supports it. The first margin or score in a record list is the record; anything else is not.
+      - Only describe streaks, earlier meetings and revenge games that are listed above.
+      - For "should have started" talk, use the Lineup Decisions list. It only contains changes the roster rules allow. Say a change would have won the game only where the list says so.
+      - Copy scores, records and margins exactly. If a claim isn't supported by the facts or the data, leave it out.
+    FACTS
+  end
+
+  def season_fact_groups(facts)
+    records = facts['season_records'] || {}
+    {
+      "This Week's Games" => facts['this_week'],
+      "This Week's Scores, High to Low" => facts['this_week_scores'],
+      'Biggest Margins This Season' => records['biggest_margins'],
+      'Closest Games This Season' => records['closest_games'],
+      'Highest Scores This Season' => records['highest_scores'],
+      'Lowest Scores This Season' => records['lowest_scores'],
+      'Current Streaks' => facts['streaks'],
+      "History Between Next Week's Opponents" => facts['next_week_history'],
+      'Lineup Decisions' => facts['lineup_decisions']
+    }
+  end
+
+  def fact_list(title, lines)
+    return nil if lines.nil? || lines.empty?
+
+    "**#{title}:**\n#{lines.map { |line| "- #{line}" }.join("\n")}"
+  end
+
+  def build_playoffs_section
+    playoffs = @json_data['playoffs']
+    return nil unless playoffs
+
+    <<~PLAYOFFS
+      ## 🏆 Playoffs
+
+      #{playoff_fact_lists(playoffs).compact.join("\n\n")}
+
+      - Make the stakes of each game clear, and give playoff games more attention than consolation games.
+      - Consolation games are not playoff games. Never say those teams are fighting for a title or their playoff lives.
+      - Last place is now only about the teams listed for it above. Everyone else is safe from it.
+      - Regular-season records no longer decide anything, so don't talk about climbing the standings.
+    PLAYOFFS
+  end
+
+  def playoff_fact_lists(playoffs)
+    this_week, next_week, last = playoffs.values_at('this_week', 'next_week',
+                                                    'can_still_finish_last')
+    last_title = last&.size == 1 ? 'Finished Last (decided)' : 'Can Still Finish Last'
+    [
+      (fact_list("This Week's Games", playoff_lines(this_week)) if this_week),
+      (fact_list("Next Week's Games", playoff_lines(next_week)) if next_week),
+      (SEASON_OVER unless next_week),
+      fact_list(last_title, last)
+    ]
+  end
+
+  def playoff_lines(week)
+    games = week['games'].map do |game|
+      teams = game['teams'].map { |team| team['owner'] || team['description'] }
+      "#{game['stage']}: #{teams.join(' vs. ')} (#{game['stakes']})"
+    end
+    games + week['byes'].map { |team| "#{team['owner']} has a bye" }
+  end
+
   def build_matchup_instructions
     <<~MATCHUPS
       ## 📊 Matchup Analysis Instructions
@@ -122,7 +208,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
       1. **Matchup Result Summary** - Winner, final score, margin of victory
       2. **Key Performances** - Highlight standout players (both good and bad)
       3. **Transaction Impact Analysis** - Did any waiver wire pickups or recent adds help this week?
-      4. **Bench Analysis** - Point out any bench players who would have made a difference if started
+      4. **Bench Analysis** - Call out a lineup decision only when it mattered or is genuinely funny, using the Lineup Decisions facts
       5. **Playful Commentary** - Add some family-friendly banter about the teams/owners
 
       Focus on storytelling and making each matchup feel like a mini-drama with heroes, villains, and plot twists.
@@ -149,7 +235,7 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
 
     # Get a Madison Beer quote based on this week's context
     context_themes = determine_week_themes
-    madison_quote = ConfigLoader.select_madison_beer_quote(context_themes)
+    madison_quote = select_quote(context_themes)
 
     <<~SPECIAL
       ## 🎵 Special Sections Instructions
@@ -172,12 +258,24 @@ class LLMPromptGenerator # rubocop:disable Metrics/ClassLength
 
       ### Next Week Preview
       - Create a "Looking Ahead" section with next week's matchup previews
-      - Highlight interesting storylines and potential revenge games
+      - Highlight interesting storylines, and revenge games where the facts show an earlier meeting
       - Mention key players to watch and potential lineup decisions
       - Build anticipation for competitive matchups
       - Include family dynamics if relatives are facing off
       - Keep it brief but engaging - 2-3 sentences per matchup
     SPECIAL
+  end
+
+  def select_quote(themes)
+    season = @json_data.dig('league_info', 'season')
+    week = @json_data['week']
+    quote = ConfigLoader.select_madison_beer_quote(
+      themes,
+      used: @quote_history.used_in(season, except_week: week),
+      keep: @quote_history.quote_for(season, week)
+    )
+    @selected_quote = quote[:text]
+    quote
   end
 
   def build_records_watch_instructions

@@ -180,24 +180,25 @@ class ConfigLoader # rubocop:disable Metrics/ClassLength
     end
   end
 
-  def self.select_madison_beer_quote(context_themes = [])
+  # `used` lists quotes already used this season, oldest first. An unused quote always beats a
+  # better-themed repeat. `keep` re-selects a specific quote, for re-running a week.
+  def self.select_madison_beer_quote(context_themes = [], used: [], keep: nil)
     quotes = load_madison_beer_quotes
     return fallback_quote if quotes.empty?
 
-    # Try to find a quote that matches the context themes
-    matching_quotes = quotes.select do |quote|
-      quote_themes = quote['themes'] || []
-      quote_themes.intersect?(context_themes)
-    end
+    selected = quotes.find { |quote| keep && quote['text'] == keep } ||
+               pick_fresh_quote(quotes, context_themes, used)
+    { text: selected['text'], context: selected['context'] }
+  end
 
-    # If no matching quotes, use any quote
-    selected_quotes = matching_quotes.empty? ? quotes : matching_quotes
-    selected_quote = selected_quotes.sample
+  def self.pick_fresh_quote(quotes, context_themes, used)
+    fresh = quotes.reject { |quote| used.include?(quote['text']) }
+    # Every quote has been used, so repeat the one from longest ago
+    return quotes.min_by { |quote| used.index(quote['text']) } if fresh.empty?
 
-    {
-      text: selected_quote['text'],
-      context: selected_quote['context']
-    }
+    # Array#intersect? needs Ruby 3.1; the README supports 2.7+
+    themed = fresh.select { |quote| ((quote['themes'] || []) & context_themes).any? } # rubocop:disable Style/ArrayIntersect
+    (themed.empty? ? fresh : themed).sample
   end
 
   def self.fallback_quote

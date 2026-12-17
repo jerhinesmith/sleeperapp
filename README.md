@@ -20,7 +20,12 @@ Creates structured prompts for LLMs to generate entertaining weekly summaries wi
 - **Madison Beer quote of the week** - Pop culture integration
 - **"Danielle Last Place Watch"** - Personalized tracking section
 - **Transaction impact analysis** - Did waiver moves pay off?
-- **Bench regret analysis** - Should've started players
+- **Bench regret analysis** - Should've started players, limited to changes the roster allows
+- **Season facts** - rankings, records, streaks and earlier meetings calculated from every game,
+  so the recap never has to guess whether something was the "biggest of the season"
+- **Playoff awareness** - byes, quarterfinals through the championship, consolation games, and
+  who can still finish last
+- **Quote memory** - won't repeat a Madison Beer quote until all have been used
 - **Manager notes and league history** - see `config/README.md` for `manager_notes.yml`
   and `league_history.yml`, which surface rookie/returning-manager context, championship
   rematches, and repeat-sacko storylines automatically
@@ -44,6 +49,10 @@ bin/full_weekly_report --no-copy
 # Use a different headless LLM CLI
 bin/full_weekly_report --llm "codex exec"
 ```
+
+### 4. Claude skill
+`.claude/skills/weekly-recap` lets Claude run this pipeline and write the recap in a chat, so you
+can revise it there. It uses the same scripts and config as the command line.
 
 ## Quick Start
 
@@ -109,6 +118,10 @@ The refactored codebase uses clean, modular classes:
 - **`LeagueService`** - League operations (users, rosters, matchups)
 - **`MatchupAnalyzer`** - Analyzes games, determines winners/margins
 - **`TransactionAnalyzer`** - Processes waiver wire activity
+- **`PlayoffBracket`** - Names each playoff and consolation game and its stakes
+- **`SeasonFacts`** - Calculates season-wide rankings, records, streaks and matchup history
+- **`LineupOptimizer`** - Finds the best lineup a manager could legally have started
+- **`QuoteHistory`** - Tracks which quotes have been used in `config/quote_history.yml`
 - **`WeeklySummaryGenerator`** - Coordinates all services
 - **`LLMPromptGenerator`** - Creates structured prompts for LLMs, including one-off `--note`
   text and the automatic Unbeaten & Winless Watch
@@ -124,7 +137,9 @@ The JSON output includes:
   "matchups": [...],           // Detailed matchup analysis
   "transactions": {...},       // Waiver wire activity
   "standings": [...],          // Current league standings
-  "last_place_watch": [...]    // Bottom teams for tracking
+  "last_place_watch": [...],   // Bottom teams for tracking
+  "season_facts": {...},       // Calculated rankings, records, streaks, lineup decisions
+  "playoffs": {...}            // This and next week's playoff games (playoffs only)
 }
 ```
 
