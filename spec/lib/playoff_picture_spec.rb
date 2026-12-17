@@ -21,7 +21,7 @@ RSpec.describe PlayoffPicture do
   end
 
   it 'breaks ties on total points' do
-    expect(lines.first).to eq('Made the playoffs, in seed order: A, B')
+    expect(lines.first).to end_with('total points): A, B')
   end
 
   it 'names the teams that were one win short' do

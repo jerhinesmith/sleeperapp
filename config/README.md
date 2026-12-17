@@ -20,6 +20,10 @@ relationships:
 - `siblings` - Brothers and sisters
 - `spouses` - Married couples
 - `parent_child` - Parent and child relationships
+- `father_daughter`, `father_son`, `mother_daughter`, `mother_son` - list the parent first
+- `aunt_nephew`, `aunt_niece` - list the aunt first
+- `grandmother_granddaughter` - list the grandmother first
+- `partners` - Unmarried couples
 - `cousins` - Cousin relationships
 - `friends` - Close friends
 - `coworkers` - Work colleagues
@@ -43,7 +47,7 @@ relationships:
 
 ### Usage
 
-The relationship information will automatically appear in the LLM prompt's League Context section when related members are active in the current week's matchups.
+The relationship information will automatically appear in the LLM prompt's League Context section when related members are active in the current week's matchups. When related members play each other, the prompt also calls out that family angle, including links through a spouse or partner ("her mother-in-law").
 
 ## team_mappings.yml
 

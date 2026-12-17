@@ -27,6 +27,8 @@ Creates structured prompts for LLMs to generate entertaining weekly summaries wi
   choice would have changed the field
 - **Playoff awareness** - byes, quarterfinals through the championship, consolation games, and
   who can still finish last
+- **Family angles** - how each pair of opponents is related, including through a spouse or partner
+- **Lineup reminders** - built from the real NFL schedule, so Saturday and holiday games aren't missed
 - **Quote memory** - won't repeat a Madison Beer quote until all have been used
 - **Manager notes and league history** - see `config/README.md` for `manager_notes.yml`
   and `league_history.yml`, which surface rookie/returning-manager context, championship
@@ -125,6 +127,8 @@ The refactored codebase uses clean, modular classes:
 - **`SeasonFacts`** - Calculates season-wide rankings, records, streaks and matchup history
 - **`LineupOptimizer`** - Finds the best lineup a manager could legally have started
 - **`PlayoffPicture`** - Works out how the playoff field was decided
+- **`FamilyAngles`** - Finds how two opponents are related, from `config/relationships.yml`
+- **`NFLSchedule`** - Lists the days of a week's NFL games
 - **`QuoteHistory`** - Tracks which quotes have been used in `config/quote_history.yml`
 - **`WeeklySummaryGenerator`** - Coordinates all services
 - **`LLMPromptGenerator`** - Creates structured prompts for LLMs, including one-off `--note`
